@@ -1,8 +1,11 @@
-from fastapi import FastAPI
+from datetime import datetime
+
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional, List, Dict
 
+from db import init_db, save_proposal_evaluation, get_proposal_evaluation, list_proposal_evaluations
 from predict_utils import (
     predict_investment,
     prepare_features,
@@ -20,11 +23,25 @@ app = FastAPI(title="BOI Investment Predictor")
 # --- CORS (Vite dev server) ---
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000"],
+    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+init_db()
+
+
+class ProposalEvaluationSave(BaseModel):
+    document_name: str
+    sector: str
+    credibility_score: float
+    investment_prediction_score: float
+    saved_at: Optional[datetime] = None
+
+
+class ProposalEvaluationRecord(ProposalEvaluationSave):
+    saved_at: datetime
 
 
 # -------- Input Schema --------
@@ -98,6 +115,25 @@ def predict(data: ProjectInput):
         "explanations": explanations
     }
 
+# -------- Proposal Evaluation Persistence Endpoints --------
+@app.post("/proposal_evaluation/save", response_model=ProposalEvaluationRecord)
+def save_proposal_evaluation_endpoint(data: ProposalEvaluationSave):
+    return save_proposal_evaluation(data.dict())
+
+
+@app.get("/proposal_evaluation/{document_name}", response_model=ProposalEvaluationRecord)
+def get_proposal_evaluation_endpoint(document_name: str):
+    record = get_proposal_evaluation(document_name)
+
+    if not record:
+        raise HTTPException(status_code=404, detail="Proposal evaluation data not found")
+
+    return record
+
+
+@app.get("/proposal_evaluation", response_model=List[ProposalEvaluationRecord])
+def list_proposal_evaluations_endpoint():
+    return list_proposal_evaluations()
 
 # -------- Employment Prediction Endpoint --------
 @app.post("/predict_employment", response_model=EmploymentPredictionResponse)
