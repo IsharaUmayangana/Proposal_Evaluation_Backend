@@ -16,4 +16,4 @@ RUN pip install --no-cache-dir --timeout=1000 --retries=50 -r new_requirements.t
 
 COPY . .
 
-CMD ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8003"
+CMD ["uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8003"]
